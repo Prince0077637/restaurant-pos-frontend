@@ -1,64 +1,28 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import PageHeader from "../../components/PageHeader/PageHeader";
-import Modal from "../../components/Modal/Modal";
 import Table from "../../components/Table/Table";
-
-// Mock initial data
-const INITIAL_ORDER_ITEMS = [
-  {
-    id: 1,
-    orderNumber: "ORD001",
-    itemName: "Caesar Salad",
-    quantity: 2,
-    price: "$8.99",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 2,
-    orderNumber: "ORD001",
-    itemName: "Grilled Chicken",
-    quantity: 1,
-    price: "$15.99",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 3,
-    orderNumber: "ORD002",
-    itemName: "Chocolate Cake",
-    quantity: 3,
-    price: "$5.99",
-    createdAt: new Date().toISOString(),
-  },
-];
+import { orderItemAPI } from "../../services/api";
 
 export default function OrderItemList() {
   const [orderItems, setOrderItems] = useState([]);
-  const [showModal, setShowModal] = useState(false);
-  const [formData, setFormData] = useState({
-    orderNumber: "",
-    itemName: "",
-    quantity: "",
-    price: "",
-  });
-  const [editingId, setEditingId] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
+  const navigate = useNavigate();
 
-  // Load from localStorage on mount
+  // Load order items from API
   useEffect(() => {
-    const savedItems = localStorage.getItem("orderItems");
-    if (savedItems) {
-      try {
-        setOrderItems(JSON.parse(savedItems));
-      } catch (err) {
-        console.error("Error parsing saved order items:", err);
-        setOrderItems(INITIAL_ORDER_ITEMS);
-        localStorage.setItem("orderItems", JSON.stringify(INITIAL_ORDER_ITEMS));
-      }
-    } else {
-      setOrderItems(INITIAL_ORDER_ITEMS);
-      localStorage.setItem("orderItems", JSON.stringify(INITIAL_ORDER_ITEMS));
-    }
+    loadOrderItems();
   }, []);
+
+  const loadOrderItems = async () => {
+    try {
+      const data = await orderItemAPI.getAll();
+      setOrderItems(data);
+    } catch (err) {
+      console.error("Error loading order items:", err);
+      setOrderItems([]);
+    }
+  };
 
   const showSuccess = (message) => {
     setSuccessMessage(message);
@@ -66,74 +30,25 @@ export default function OrderItemList() {
   };
 
   const handleAddClick = () => {
-    setEditingId(null);
-    setFormData({ orderNumber: "", itemName: "", quantity: "", price: "" });
-    setShowModal(true);
+    navigate("/order-items/addedit");
   };
 
   const handleEdit = (item) => {
-    setEditingId(item.id);
-    setFormData({
-      orderNumber: item.orderNumber,
-      itemName: item.itemName,
-      quantity: item.quantity,
-      price: item.price,
-    });
-    setShowModal(true);
+    navigate(`/order-items/addedit/${item.id}`);
   };
 
-  const handleDelete = (item) => {
+  const handleDelete = async (item) => {
     if (
       confirm(`Delete item "${item.itemName}"? This action cannot be undone.`)
     ) {
-      const updatedItems = orderItems.filter((oi) => oi.id !== item.id);
-      setOrderItems(updatedItems);
-      localStorage.setItem("orderItems", JSON.stringify(updatedItems));
-      showSuccess(`Item "${item.itemName}" deleted successfully`);
+      try {
+        await orderItemAPI.delete(item.id);
+        await loadOrderItems();
+        showSuccess(`Item "${item.itemName}" deleted successfully`);
+      } catch (err) {
+        alert("Error deleting item: " + err.message);
+      }
     }
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (
-      !formData.orderNumber.trim() ||
-      !formData.itemName.trim() ||
-      !formData.quantity ||
-      !formData.price.trim()
-    ) {
-      alert("Please fill in all fields");
-      return;
-    }
-
-    let updatedItems;
-    if (editingId) {
-      updatedItems = orderItems.map((oi) =>
-        oi.id === editingId
-          ? {
-              ...oi,
-              ...formData,
-              updatedAt: new Date().toISOString(),
-            }
-          : oi,
-      );
-      showSuccess("Item updated successfully");
-    } else {
-      updatedItems = [
-        ...orderItems,
-        {
-          ...formData,
-          id: Math.max(...orderItems.map((oi) => oi.id), 0) + 1,
-          createdAt: new Date().toISOString(),
-        },
-      ];
-      showSuccess("Item created successfully");
-    }
-
-    setOrderItems(updatedItems);
-    localStorage.setItem("orderItems", JSON.stringify(updatedItems));
-    setShowModal(false);
-    setFormData({ orderNumber: "", itemName: "", quantity: "", price: "" });
   };
 
   const columns = [
@@ -187,133 +102,6 @@ export default function OrderItemList() {
           onDelete={handleDelete}
         />
       )}
-
-      <Modal
-        isOpen={showModal}
-        onClose={() => setShowModal(false)}
-        title={editingId ? "Edit Order Item" : "Add New Order Item"}
-      >
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Order Number *</label>
-            <input
-              type="text"
-              value={formData.orderNumber}
-              onChange={(e) =>
-                setFormData({ ...formData, orderNumber: e.target.value })
-              }
-              placeholder="e.g., ORD001"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Item Name *</label>
-            <input
-              type="text"
-              value={formData.itemName}
-              onChange={(e) =>
-                setFormData({ ...formData, itemName: e.target.value })
-              }
-              placeholder="e.g., Caesar Salad"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Quantity *</label>
-            <input
-              type="number"
-              value={formData.quantity}
-              onChange={(e) =>
-                setFormData({ ...formData, quantity: e.target.value })
-              }
-              placeholder="e.g., 2"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Price *</label>
-            <input
-              type="text"
-              value={formData.price}
-              onChange={(e) =>
-                setFormData({ ...formData, price: e.target.value })
-              }
-              placeholder="e.g., $8.99"
-              required
-            />
-          </div>
-          <div className="form-actions">
-            <button type="submit" className="btn-submit">
-              {editingId ? "Update Item" : "Add Item"}
-            </button>
-            <button
-              type="button"
-              className="btn-cancel"
-              onClick={() => setShowModal(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      <style>{`
-        .form-group {
-          margin-bottom: 15px;
-        }
-        .form-group label {
-          display: block;
-          margin-bottom: 5px;
-          color: #333;
-          font-weight: 500;
-          font-size: 14px;
-        }
-        .form-group input,
-        .form-group select {
-          width: 100%;
-          padding: 8px 12px;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          font-size: 14px;
-          font-family: inherit;
-        }
-        .form-group input:focus,
-        .form-group select:focus {
-          outline: none;
-          border-color: #667eea;
-          box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-        }
-        .form-actions {
-          display: flex;
-          gap: 10px;
-          margin-top: 20px;
-        }
-        .btn-submit,
-        .btn-cancel {
-          flex: 1;
-          padding: 10px;
-          border: none;
-          border-radius: 4px;
-          cursor: pointer;
-          font-weight: 500;
-          transition: all 0.3s ease;
-        }
-        .btn-submit {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          color: white;
-        }
-        .btn-submit:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-        }
-        .btn-cancel {
-          background: #e0e0e0;
-          color: #333;
-        }
-        .btn-cancel:hover {
-          background: #d0d0d0;
-        }
-      `}</style>
     </div>
   );
 }

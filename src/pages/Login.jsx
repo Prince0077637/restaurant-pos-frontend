@@ -40,18 +40,13 @@ export default function Login() {
   const navigate = useNavigate();
   const { login, loading } = useAuth();
 
-  const handleRoleChange = (e) => {
-    const role = e.target.value;
-    setSelectedRole(role);
-    
-    if (role) {
-      const cred = ROLE_CREDENTIALS.find((c) => c.role === role);
+  const handleRoleChange = (role) => {
+    const cred = ROLE_CREDENTIALS.find((c) => c.role === role);
+    if (cred) {
+      setSelectedRole(role);
       setUsername(cred.username);
       setPassword(cred.password);
       setError("");
-    } else {
-      setUsername("");
-      setPassword("");
     }
   };
 
@@ -118,6 +113,37 @@ export default function Login() {
               />
             </Form.Group>
 
+            <Form.Group className="mb-4">
+              <Form.Label className="mb-3">Select Role</Form.Label>
+              <div style={{ display: "grid", gap: "10px" }}>
+                {ROLE_CREDENTIALS.map((cred) => (
+                  <div
+                    key={cred.role}
+                    style={{ display: "flex", alignItems: "center" }}
+                  >
+                    <input
+                      type="radio"
+                      id={`role-${cred.role}`}
+                      name="role"
+                      value={cred.role}
+                      checked={selectedRole === cred.role}
+                      onChange={() => handleRoleChange(cred.role)}
+                      style={{ marginRight: "10px", cursor: "pointer" }}
+                    />
+                    <label
+                      htmlFor={`role-${cred.role}`}
+                      style={{ cursor: "pointer", marginBottom: 0, flex: 1 }}
+                    >
+                      <strong>{cred.role}</strong>
+                      <div style={{ fontSize: "12px", color: "#666" }}>
+                        {cred.description}
+                      </div>
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </Form.Group>
+
             <Button
               variant="primary"
               type="submit"
@@ -141,49 +167,6 @@ export default function Login() {
               )}
             </Button>
           </Form>
-
-          <hr className="my-4" />
-
-          <div>
-            <p className="text-center text-muted mb-3 small">
-              Quick Login - Click a role below:
-            </p>
-            <div style={{ display: "grid", gap: "10px" }}>
-              {ROLE_CREDENTIALS.map((cred) => (
-                <button
-                  key={cred.role}
-                  onClick={() => handleQuickLogin(cred)}
-                  style={{
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "4px",
-                    backgroundColor: "#f8f9fa",
-                    cursor: "pointer",
-                    textAlign: "left",
-                    transition: "all 0.3s",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.target.style.backgroundColor = "#e9ecef";
-                    e.target.style.borderColor = "#667eea";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.target.style.backgroundColor = "#f8f9fa";
-                    e.target.style.borderColor = "#ddd";
-                  }}
-                >
-                  <div style={{ fontWeight: "500", marginBottom: "4px" }}>
-                    {cred.role}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#666" }}>
-                    {cred.username} / {cred.password}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#999" }}>
-                    {cred.description}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
         </Card.Body>
       </Card>
     </Container>

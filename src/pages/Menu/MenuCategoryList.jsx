@@ -1,64 +1,28 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../components/PageHeader/PageHeader";
-import Modal from "../../components/Modal/Modal";
 import Table from "../../components/Table/Table";
-
-// Mock initial data
-const INITIAL_CATEGORIES = [
-  {
-    id: 1,
-    name: "Appetizers",
-    description: "Starters and sides",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 2,
-    name: "Main Courses",
-    description: "Entrees",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 3,
-    name: "Desserts",
-    description: "Sweet treats",
-    createdAt: new Date().toISOString(),
-  },
-];
+import { menuCategoryAPI } from "../../services/api";
 
 export default function MenuCategoryList() {
-  const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
-  const [showModal, setShowModal] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-  });
-  const [editingId, setEditingId] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
+  const navigate = useNavigate();
 
-  // Load from localStorage on mount
+  // Load categories from API
   useEffect(() => {
-    const savedCategories = localStorage.getItem("menuCategories");
-    if (savedCategories) {
-      try {
-        setCategories(JSON.parse(savedCategories));
-      } catch (err) {
-        console.error("Error parsing saved categories:", err);
-        setCategories(INITIAL_CATEGORIES);
-        localStorage.setItem(
-          "menuCategories",
-          JSON.stringify(INITIAL_CATEGORIES),
-        );
-      }
-    } else {
-      setCategories(INITIAL_CATEGORIES);
-      localStorage.setItem(
-        "menuCategories",
-        JSON.stringify(INITIAL_CATEGORIES),
-      );
-    }
+    loadCategories();
   }, []);
+
+  const loadCategories = async () => {
+    try {
+      const data = await menuCategoryAPI.getAll();
+      setCategories(data);
+    } catch (err) {
+      console.error("Error loading categories:", err);
+      setCategories([]);
+    }
+  };
 
   const showSuccess = (message) => {
     setSuccessMessage(message);
@@ -66,60 +30,23 @@ export default function MenuCategoryList() {
   };
 
   const handleAddClick = () => {
-    setEditingId(null);
-    setFormData({ name: "", description: "" });
-    setShowModal(true);
+    navigate("/menu-categories/addedit");
   };
 
   const handleEdit = (category) => {
-    navigate(`/menu-categories/${category.id}?edit=true`);
+    navigate(`/menu-categories/addedit/${category.id}`);
   };
 
-  const handleDelete = (category) => {
+  const handleDelete = async (category) => {
     if (confirm(`Delete "${category.name}"? This action cannot be undone.`)) {
-      const updatedCategories = categories.filter((c) => c.id !== category.id);
-      setCategories(updatedCategories);
-      localStorage.setItem("menuCategories", JSON.stringify(updatedCategories));
-      showSuccess(`Category "${category.name}" deleted successfully`);
+      try {
+        await menuCategoryAPI.delete(category.id);
+        await loadCategories();
+        showSuccess(`Category "${category.name}" deleted successfully`);
+      } catch (err) {
+        alert("Error deleting category: " + err.message);
+      }
     }
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (!formData.name.trim() || !formData.description.trim()) {
-      alert("Please fill in all fields");
-      return;
-    }
-
-    let updatedCategories;
-    if (editingId) {
-      updatedCategories = categories.map((c) =>
-        c.id === editingId
-          ? {
-              ...c,
-              ...formData,
-              updatedAt: new Date().toISOString(),
-            }
-          : c,
-      );
-      showSuccess("Category updated successfully");
-    } else {
-      updatedCategories = [
-        ...categories,
-        {
-          ...formData,
-          id: Math.max(...categories.map((c) => c.id), 0) + 1,
-          createdAt: new Date().toISOString(),
-        },
-      ];
-      showSuccess("Category created successfully");
-    }
-
-    setCategories(updatedCategories);
-    localStorage.setItem("menuCategories", JSON.stringify(updatedCategories));
-    setShowModal(false);
-    setFormData({ name: "", description: "" });
   };
 
   const columns = [
@@ -171,111 +98,6 @@ export default function MenuCategoryList() {
           onDelete={handleDelete}
         />
       )}
-
-      <Modal
-        isOpen={showModal}
-        onClose={() => setShowModal(false)}
-        title={editingId ? "Edit Category" : "Add New Category"}
-      >
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Category Name *</label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              placeholder="e.g., Appetizers"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Description *</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) =>
-                setFormData({ ...formData, description: e.target.value })
-              }
-              placeholder="e.g., Starters and sides"
-              rows="3"
-              required
-            ></textarea>
-          </div>
-          <div className="form-actions">
-            <button type="submit" className="btn-submit">
-              {editingId ? "Update Category" : "Add Category"}
-            </button>
-            <button
-              type="button"
-              className="btn-cancel"
-              onClick={() => setShowModal(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      <style>{`
-        .form-group {
-          margin-bottom: 15px;
-        }
-        .form-group label {
-          display: block;
-          margin-bottom: 5px;
-          color: #333;
-          font-weight: 500;
-          font-size: 14px;
-        }
-        .form-group input,
-        .form-group textarea,
-        .form-group select {
-          width: 100%;
-          padding: 8px 12px;
-          border: 1px solid #ddd;
-          border-radius: 4px;
-          font-size: 14px;
-          font-family: inherit;
-        }
-        .form-group input:focus,
-        .form-group textarea:focus,
-        .form-group select:focus {
-          outline: none;
-          border-color: #667eea;
-          box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-        }
-        .form-actions {
-          display: flex;
-          gap: 10px;
-          margin-top: 20px;
-        }
-        .btn-submit,
-        .btn-cancel {
-          flex: 1;
-          padding: 10px;
-          border: none;
-          border-radius: 4px;
-          cursor: pointer;
-          font-weight: 500;
-          transition: all 0.3s ease;
-        }
-        .btn-submit {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          color: white;
-        }
-        .btn-submit:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-        }
-        .btn-cancel {
-          background: #e0e0e0;
-          color: #333;
-        }
-        .btn-cancel:hover {
-          background: #d0d0d0;
-        }
-      `}</style>
     </div>
   );
 }
